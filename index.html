@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 推理速度 vs 物理世界速度儀表板</title>
+  <style>
+    :root {
+      --bg-card: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-hover: #334155;
+      --border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: transparent;
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 12px;
+    }
+
+    .widget-container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-glow);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .preset-btn {
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .preset-btn.active {
+      background: var(--accent-glow);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .control-box {
+      background: var(--bg-panel);
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .tps-display {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tps-display span {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric-card {
+      background: var(--bg-panel);
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .compare-section {
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .bar-row {
+      margin-bottom: 10px;
+    }
+
+    .bar-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-panel);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .sim-box {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .sim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .sim-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sim-btn:hover {
+      opacity: 0.9;
+    }
+
+    .sim-output {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      min-height: 54px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="header">
+      <h2>⚡ AI 推理速度 vs 物理世界對照儀</h2>
+      <span class="badge">Zero-Dependency Widget</span>
+    </div>
+
+    <div class="presets" id="presetContainer">
+      <button class="preset-btn" data-tps="7">人類閱讀極限 (7 t/s)</button>
+      <button class="preset-btn" data-tps="35">本機小模型 / 重思考 (35 t/s)</button>
+      <button class="preset-btn active" data-tps="110">Claude Sonnet / GPT (110 t/s)</button>
+      <button class="preset-btn" data-tps="260">Haiku / Flash 極速版 (260 t/s)</button>
+      <button class="preset-btn" data-tps="1500">Groq / Cerebras 晶片 (1500 t/s)</button>
+    </div>
+
+    <div class="control-box">
+      <div class="control-top">
+        <span style="font-size: 0.85rem; color: var(--text-muted);">拖曳調整輸出速度 (Tokens/sec)</span>
+        <div class="tps-display"><span id="tpsVal" style="font-size:1.5rem;color:var(--accent);font-weight:800;">110</span> <span>tokens / sec</span></div>
+      </div>
+      <input type="range" id="tpsSlider" min="1" max="2000" value="110" />
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">相對於人類閱讀速度</div>
+        <div class="metric-value" id="humanMult" style="color: var(--green);">15.7x</div>
+        <div class="metric-sub">基準：人類極限 7 t/s</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">換算物理世界等效時速</div>
+        <div class="metric-value" id="equivKmh" style="color: var(--amber);">943 km/h</div>
+        <div class="metric-sub" id="equivLabel">相當於民航客機巡航</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">生成 1,000 字報告耗時</div>
+        <div class="metric-value" id="time1k">6.8 秒</div>
+        <div class="metric-sub" id="linesPerSec">約 22 行程式碼 / 秒</div>
+      </div>
+    </div>
+
+    <div class="compare-section">
+      <div class="section-title">物理世界速度對照刻度（對數比例顯示）</div>
+      <div id="barsContainer"></div>
+    </div>
+
+    <div class="sim-box">
+      <div class="sim-header">
+        <span style="font-size: 0.8rem; color: var(--text-muted);">體感吐字速度即時模擬（按下按鈕感受差別）</span>
+        <button class="sim-btn" id="runSimBtn">▶ 測試即時吐字</button>
+      </div>
+      <div class="sim-output" id="simOutput">點擊右上角按鈕，以目前設定的 Tokens/sec 模擬輸出一段程式碼...</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const HUMAN_BASE_TPS = 7;
+      const HUMAN_BASE_KMH = 60;
+
+      const benchmarks = [
+        { name: "市區汽車 (60 km/h)", kmh: 60, color: "#64748b" },
+        { name: "台灣高鐵 (300 km/h)", kmh: 300, color: "#0ea5e9" },
+        { name: "游隼俯衝 (389 km/h)", kmh: 389, color: "#14b8a6" },
+        { name: "民航客機 (900 km/h)", kmh: 900, color: "#10b981" },
+        { name: "音速 Mach 1 (1,235 km/h)", kmh: 1235, color: "#f59e0b" },
+        { name: "近地軌道衛星 (28,000 km/h)", kmh: 28000, color: "#f43f5e" },
+        { name: "光速極限 (10.8 億 km/h)", kmh: 1079252848, color: "#a855f7" }
+      ];
+
+      const slider = document.getElementById("tpsSlider");
+      const tpsVal = document.getElementById("tpsVal");
+      const humanMult = document.getElementById("humanMult");
+      const equivKmh = document.getElementById("equivKmh");
+      const equivLabel = document.getElementById("equivLabel");
+      const time1k = document.getElementById("time1k");
+      const linesPerSec = document.getElementById("linesPerSec");
+      const barsContainer = document.getElementById("barsContainer");
+      const presetBtns = document.querySelectorAll(".preset-btn");
+      const runSimBtn = document.getElementById("runSimBtn");
+      const simOutput = document.getElementById("simOutput");
+
+      let simTimer = null;
+
+      function getClosestRealWorld(kmh) {
+        if (kmh < 150) return "相當於市區汽車行駛";
+        if (kmh < 340) return "相當於台灣高鐵全速前進";
+        if (kmh < 600) return "超越游隼俯衝極速 (389 km/h)";
+        if (kmh < 1150) return "相當於民航客機高空巡航";
+        if (kmh < 3500) return "已突破音速 (超音速戰鬥機)";
+        return "接近近地軌道衛星 / 太空速度";
+      }
+
+      function renderBars(currentKmh) {
+        const allItems = [
+          { name: "⚡ 當前 AI 等效速度", kmh: currentKmh, color: "#38bdf8", isCurrent: true },
+          ...benchmarks
+        ];
+        const maxLog = Math.log10(1079252848);
+
+        barsContainer.innerHTML = allItems
+          .map((item) => {
+            const pct = Math.min(100, Math.max(2, (Math.log10(Math.max(1, item.kmh)) / maxLog) * 100));
+            const formattedKmh = item.kmh >= 1000000
+              ? (item.kmh / 100000000).toFixed(1) + " 億 km/h"
+              : Math.round(item.kmh).toLocaleString() + " km/h";
+            return `
+              <div class="bar-row">
+                <div class="bar-info" style="${item.isCurrent ? "color:#38bdf8;font-weight:700;" : "color:#94a3b8;"}">
+                  <span>${item.name}</span>
+                  <span>${formattedKmh}</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${pct}%;background:${item.color};"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function updateUI(tps) {
+        tpsVal.textContent = tps;
+        const mult = tps / HUMAN_BASE_TPS;
+        const kmh = mult * HUMAN_BASE_KMH;
+
+        humanMult.textContent = mult.toFixed(1) + "x";
+        equivKmh.textContent = Math.round(kmh).toLocaleString() + " km/h";
+        equivLabel.textContent = getClosestRealWorld(kmh);
+
+        const secFor1k = 750 / tps;
+        time1k.textContent = secFor1k < 1 ? (secFor1k * 1000).toFixed(0) + " 毫秒" : secFor1k.toFixed(1) + " 秒";
+        linesPerSec.textContent = `約 ${Math.max(1, Math.round(tps / 5))} 行程式碼 / 秒`;
+
+        presetBtns.forEach((btn) => {
+          btn.classList.toggle("active", Number(btn.dataset.tps) === Number(tps));
+        });
+
+        renderBars(kmh);
+      }
+
+      slider.addEventListener("input", (e) => updateUI(Number(e.target.value)));
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = Number(btn.dataset.tps);
+          slider.value = val;
+          updateUI(val);
+        });
+      });
+
+      runSimBtn.addEventListener("click", () => {
+        if (simTimer) clearInterval(simTimer);
+        const tps = Number(slider.value);
+        const sampleTokens = [
+          "async ", "function ", "fetchMarketData", "(symbol) {\n",
+          "  const ", "res = ", "await ", "fetch(`/api/quote/${symbol}`);\n",
+          "  if ", "(!res.ok) ", "throw ", "new Error('API_ERR');\n",
+          "  const ", "data = ", "await ", "res.json();\n",
+          "  return ", "{ price: data.last, ", "vol: data.volume, ", "status: 'OK' };\n",
+          "} // ", "Done! ", "已全速完成串流輸出。"
+        ];
+        simOutput.textContent = "";
+        let idx = 0;
+        const intervalMs = Math.max(10, 1000 / tps);
+        const tokensPerTick = tps > 100 ? Math.ceil(tps / 100) : 1;
+
+        simTimer = setInterval(() => {
+          for (let i = 0; i < tokensPerTick; i++) {
+            if (idx < sampleTokens.length) {
+              simOutput.textContent += sampleTokens[idx++];
+            } else {
+              clearInterval(simTimer);
+              break;
+            }
+          }
+        }, intervalMs);
+      });
+
+      updateUI(110);
+    })();
+  </script>
+</body>
+</html>
