@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 推理速度 vs 物理世界速度儀表板</title>
+  <title>AI 推理速度 vs 物理世界速度儀表板（含功耗與散熱對照）</title>
   <style>
     :root {
       --bg-card: #0f172a;
@@ -166,6 +166,55 @@
       margin-top: 2px;
     }
 
+    .thermal-card {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .thermal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .thermal-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .cooling-pill {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .thermal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .thermal-item {
+      background: rgba(2, 6, 23, 0.55);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .thermal-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
     .compare-section {
       margin-bottom: 18px;
     }
@@ -245,15 +294,15 @@
   <div class="widget-container">
     <div class="header">
       <h2>⚡ AI 推理速度 vs 物理世界對照儀</h2>
-      <span class="badge">Zero-Dependency Widget</span>
+      <span class="badge">Zero-Dependency + Thermal</span>
     </div>
 
     <div class="presets" id="presetContainer">
-      <button class="preset-btn" data-tps="7">人類閱讀極限 (7 t/s)</button>
-      <button class="preset-btn" data-tps="35">本機小模型 / 重思考 (35 t/s)</button>
-      <button class="preset-btn active" data-tps="110">Claude Sonnet / GPT (110 t/s)</button>
-      <button class="preset-btn" data-tps="260">Haiku / Flash 極速版 (260 t/s)</button>
-      <button class="preset-btn" data-tps="1500">Groq / Cerebras 晶片 (1500 t/s)</button>
+      <button class="preset-btn" data-preset="human">人類閱讀極限 (7 t/s)</button>
+      <button class="preset-btn" data-preset="local">本機小模型 / 重思考 (35 t/s)</button>
+      <button class="preset-btn active" data-preset="cloud">Claude Sonnet / GPT (110 t/s)</button>
+      <button class="preset-btn" data-preset="gpu260">旗艦 GPU 260 t/s (260 t/s)</button>
+      <button class="preset-btn" data-preset="groq">Groq LPU 晶片 (1500 t/s)</button>
     </div>
 
     <div class="control-box">
@@ -282,6 +331,28 @@
       </div>
     </div>
 
+    <div class="thermal-card">
+      <div class="thermal-header">
+        <div class="thermal-title">🌡️ 晶片功耗（TDP）與散熱方式對照</div>
+        <span class="cooling-pill" id="coolingBadge">氣冷 / 混合散熱</span>
+      </div>
+      <div class="thermal-grid">
+        <div class="thermal-item">
+          <div class="metric-label">單顆晶片功耗 (TDP)</div>
+          <div class="metric-value" id="tdpVal" style="color: var(--accent);">~400–700W</div>
+        </div>
+        <div class="thermal-item">
+          <div class="metric-label">核心溫度特徵</div>
+          <div class="metric-value" id="tempVal" style="color: var(--amber);">70°C – 82°C</div>
+        </div>
+        <div class="thermal-item">
+          <div class="metric-label">記憶體熱源架構</div>
+          <div class="metric-value" id="memVal" style="font-size: 0.98rem;">HBM3 / HBM3e 搬運</div>
+        </div>
+      </div>
+      <div class="thermal-note" id="thermalNote">雲端 GPU 叢集在中等吞吐量下具備穩定熱流，但外部 HBM 權重搬運仍會帶來明顯功耗。</div>
+    </div>
+
     <div class="compare-section">
       <div class="section-title">物理世界速度對照刻度（對數比例顯示）</div>
       <div id="barsContainer"></div>
@@ -300,6 +371,59 @@
     (function () {
       const HUMAN_BASE_TPS = 7;
       const HUMAN_BASE_KMH = 60;
+
+      const presets = {
+        human: {
+          tps: 7,
+          tdp: "15W – 35W",
+          temp: "40°C – 55°C",
+          mem: "大腦神經元 / 輕量端側",
+          cooling: "自然散熱 / 被動",
+          badgeBg: "rgba(16, 185, 129, 0.16)",
+          badgeColor: "#10b981",
+          note: "基準參考：人類閱讀與打字能耗極低，沒有高頻寬記憶體搬運瓶頸。"
+        },
+        local: {
+          tps: 35,
+          tdp: "35W – 120W",
+          temp: "65°C – 85°C",
+          mem: "統一記憶體 / 消費級 VRAM",
+          cooling: "筆電風扇 / 氣冷",
+          badgeBg: "rgba(56, 189, 248, 0.16)",
+          badgeColor: "#38bdf8",
+          note: "本機端側推理受限於記憶體頻寬，風扇轉速會隨長文本生成明顯拉高。"
+        },
+        cloud: {
+          tps: 110,
+          tdp: "400W – 700W",
+          temp: "70°C – 82°C",
+          mem: "HBM3 / HBM3e 搬運",
+          cooling: "氣冷 / 混合散熱",
+          badgeBg: "rgba(245, 158, 11, 0.16)",
+          badgeColor: "#f59e0b",
+          note: "主流雲端 GPU 推理在中等輸出速度下維持平衡，但跨記憶體搬運權重仍有固定熱底噪。"
+        },
+        gpu260: {
+          tps: 260,
+          tdp: "700W – 1,000W+",
+          temp: "75°C – 85°C+",
+          mem: "高密度 HBM3e 峰值",
+          cooling: "直接液冷 (Liquid Cooling)",
+          badgeBg: "rgba(244, 63, 94, 0.18)",
+          badgeColor: "#f43f5e",
+          note: "傳統旗艦 GPU 衝高輸出時單顆熱密度極高，機櫃常需液冷壓制降頻。"
+        },
+        groq: {
+          tps: 1500,
+          tdp: "185W – 375W / 顆",
+          temp: "55°C – 70°C",
+          mem: "片上 SRAM（無 HBM 搬運）",
+          cooling: "氣冷為主（多晶片串聯）",
+          badgeBg: "rgba(16, 185, 129, 0.16)",
+          badgeColor: "#10b981",
+          note: "Groq LPU 單顆發熱溫和且平穩，靠多顆晶片串聯換取極速；代價是機櫃空間與規模需求更大。"
+        }
+      };
 
       const benchmarks = [
         { name: "市區汽車 (60 km/h)", kmh: 60, color: "#64748b" },
@@ -323,6 +447,13 @@
       const runSimBtn = document.getElementById("runSimBtn");
       const simOutput = document.getElementById("simOutput");
 
+      const tdpVal = document.getElementById("tdpVal");
+      const tempVal = document.getElementById("tempVal");
+      const memVal = document.getElementById("memVal");
+      const coolingBadge = document.getElementById("coolingBadge");
+      const thermalNote = document.getElementById("thermalNote");
+
+      let activePresetKey = "cloud";
       let simTimer = null;
 
       function getClosestRealWorld(kmh) {
@@ -332,6 +463,14 @@
         if (kmh < 1150) return "相當於民航客機高空巡航";
         if (kmh < 3500) return "已突破音速 (超音速戰鬥機)";
         return "接近近地軌道衛星 / 太空速度";
+      }
+
+      function inferThermalByTps(tps) {
+        if (tps <= 15) return presets.human;
+        if (tps <= 60) return presets.local;
+        if (tps <= 180) return presets.cloud;
+        if (tps <= 600) return presets.gpu260;
+        return presets.groq;
       }
 
       function renderBars(currentKmh) {
@@ -362,7 +501,19 @@
           .join("");
       }
 
-      function updateUI(tps) {
+      function updateThermal(tps, presetKey) {
+        const info = presetKey && presets[presetKey] ? presets[presetKey] : inferThermalByTps(tps);
+        tdpVal.textContent = info.tdp;
+        tempVal.textContent = info.temp;
+        memVal.textContent = info.mem;
+        coolingBadge.textContent = info.cooling;
+        coolingBadge.style.background = info.badgeBg;
+        coolingBadge.style.color = info.badgeColor;
+        coolingBadge.style.borderColor = info.badgeColor;
+        thermalNote.textContent = info.note;
+      }
+
+      function updateUI(tps, presetKey) {
         tpsVal.textContent = tps;
         const mult = tps / HUMAN_BASE_TPS;
         const kmh = mult * HUMAN_BASE_KMH;
@@ -376,19 +527,27 @@
         linesPerSec.textContent = `約 ${Math.max(1, Math.round(tps / 5))} 行程式碼 / 秒`;
 
         presetBtns.forEach((btn) => {
-          btn.classList.toggle("active", Number(btn.dataset.tps) === Number(tps));
+          btn.classList.toggle("active", Boolean(presetKey) && btn.dataset.preset === presetKey);
         });
 
+        updateThermal(tps, presetKey);
         renderBars(kmh);
       }
 
-      slider.addEventListener("input", (e) => updateUI(Number(e.target.value)));
+      slider.addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        activePresetKey = null;
+        updateUI(val, null);
+      });
 
       presetBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
-          const val = Number(btn.dataset.tps);
-          slider.value = val;
-          updateUI(val);
+          const key = btn.dataset.preset;
+          const info = presets[key];
+          if (!info) return;
+          activePresetKey = key;
+          slider.value = info.tps;
+          updateUI(info.tps, key);
         });
       });
 
@@ -420,7 +579,7 @@
         }, intervalMs);
       });
 
-      updateUI(110);
+      updateUI(110, activePresetKey);
     })();
   </script>
 </body>
